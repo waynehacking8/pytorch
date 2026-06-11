@@ -4154,9 +4154,19 @@ def _local_scalar_dense(data):
     # solely responsible for generating this .item().  The buffer is
     # not used for anything (notice we discard it); at codegen time,
     # the "buffer" just gets assigned None.
+    current_node_meta = V.graph.current_node.meta
     unbacked_bindings = resolve_unbacked_bindings(
-        V.graph.sizevars.shape_env, V.graph.current_node.meta["unbacked_bindings"]
+        V.graph.sizevars.shape_env, current_node_meta.get("unbacked_bindings")
     )
+    if unbacked_bindings is None:
+        val = current_node_meta.get("val")
+        if isinstance(val, SymTypes):
+            expr = val.node.expr
+            if isinstance(expr, sympy.Symbol) and free_unbacked_symbols(expr):
+                # Some graph transforms preserve the scalar meta value but drop
+                # the optional binding metadata. For an identity item() result,
+                # the scalar itself is the root binding.
+                unbacked_bindings = {expr: ()}
     if unbacked_bindings is None:
         raise AssertionError("expected: unbacked_bindings is not None")
     if len(unbacked_bindings) != 1:
